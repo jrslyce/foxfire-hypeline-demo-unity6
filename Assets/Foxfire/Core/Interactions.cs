@@ -522,6 +522,7 @@ public sealed class InteractionDispatcher : IDisposable
         queue.Clear();
         reserved.Clear();
     }
+    public void CancelQueued(string reason) { RejectQueue(reason); }
     void Reset()
     {
         RejectQueue("run_reset");

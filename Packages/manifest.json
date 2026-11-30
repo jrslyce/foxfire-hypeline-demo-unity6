@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "com.muxy.gateway": "https://github.com/muxy/hypeline-unity.git#af79987920255427b488b5bbcff45a672fd6203c",
     "com.unity.ugui": "2.0.0",
     "com.unity.modules.animation": "1.0.0",
     "com.unity.modules.audio": "1.0.0",

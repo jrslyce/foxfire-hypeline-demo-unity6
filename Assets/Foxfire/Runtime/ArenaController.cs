@@ -13,6 +13,8 @@ public sealed class ArenaController : MonoBehaviour
     internal WardenAnimation WardenPresentation { get { return wardenAnimation; } }
     LocalSimulatorGateway simulator;
     IViewerInteractionGateway gateway;
+    HypelineGateway hypeline;
+    public bool InteractionPaused { get { return menuOpen; } }
     readonly Dictionary<string, Sprite> art = new Dictionary<string, Sprite>();
     readonly List<SpriteRenderer> pool = new List<SpriteRenderer>();
     int used, cosmeticUsed;
@@ -149,7 +151,10 @@ public sealed class ArenaController : MonoBehaviour
         Game.PlayerControlled = true;
         startMenu = FindFirstObjectByType<StartMenuView>(FindObjectsInactive.Include);
         if (startMenu != null) startMenu.SetState(this, true, false, Outcome.None);
-        gateway = simulator = new LocalSimulatorGateway();
+        simulator = new LocalSimulatorGateway();
+        hypeline = gameObject.AddComponent<HypelineGateway>();
+        hypeline.Initialize(this, simulator);
+        gateway = hypeline;
         output = Environment.GetEnvironmentVariable("FOXFIRE_STATE_DIR") ??
                  Path.Combine(Application.persistentDataPath, "operations");
         Directory.CreateDirectory(output);
@@ -256,6 +261,7 @@ public sealed class ArenaController : MonoBehaviour
         if (hasStarted && Input.GetKeyDown(KeyCode.Escape))
         {
             menuOpen = !menuOpen;
+            if (menuOpen) Dispatcher.CancelQueued("paused");
             if (startMenu != null) startMenu.SetState(this, menuOpen, hasStarted, Game.Outcome);
         }
         if (menuOpen)
@@ -1244,7 +1250,7 @@ public sealed class ArenaController : MonoBehaviour
         {
             Box(0, 562, 1280, 158, new Color(.04f, .075f, .08f, .96f));
             Text(28, 576, 480, 22, "LOCAL ACTION SIMULATOR   /   FREE DEMO ACTIONS", small);
-            Text(600, 576, 640, 22, "SIMULATED EVENTS ONLY  ·  MUXY DISCONNECTED  ·  F1 TO HIDE", small);
+            Text(600, 576, 640, 22, "SIMULATED EVENTS ONLY  ·  F1 TO HIDE", small);
             for (int i = 0; i < Actions.Count; i++)
             {
                 var kind = (ActionKind)i;
