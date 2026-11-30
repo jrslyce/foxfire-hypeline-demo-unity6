@@ -13,7 +13,7 @@ public sealed class ArenaController : MonoBehaviour
     internal WardenAnimation WardenPresentation { get { return wardenAnimation; } }
     LocalSimulatorGateway simulator;
     IViewerInteractionGateway gateway;
-    HypelineGateway hypeline;
+    [SerializeField] HypelineGateway hypeline;
     public bool InteractionPaused { get { return menuOpen; } }
     readonly Dictionary<string, Sprite> art = new Dictionary<string, Sprite>();
     readonly List<SpriteRenderer> pool = new List<SpriteRenderer>();
@@ -150,10 +150,11 @@ public sealed class ArenaController : MonoBehaviour
         Game = new Simulation(values, 1);
         Game.PlayerControlled = true;
         startMenu = FindFirstObjectByType<StartMenuView>(FindObjectsInactive.Include);
-        if (startMenu != null) startMenu.SetState(this, true, false, Outcome.None);
         simulator = new LocalSimulatorGateway();
-        hypeline = gameObject.AddComponent<HypelineGateway>();
+        if (hypeline == null)
+            hypeline = Instantiate(Resources.Load<HypelineGateway>("FoxfireHypeline"), transform);
         hypeline.Initialize(this, simulator);
+        SetMenuOpen(true);
         gateway = hypeline;
         output = Environment.GetEnvironmentVariable("FOXFIRE_STATE_DIR") ??
                  Path.Combine(Application.persistentDataPath, "operations");
@@ -258,11 +259,20 @@ public sealed class ArenaController : MonoBehaviour
     {
         if (forestEnvironment != null)
             forestEnvironment.Tick(Time.unscaledDeltaTime);
-        if (hasStarted && Input.GetKeyDown(KeyCode.Escape))
+        bool hypelineKey = Input.GetKeyDown(KeyCode.F4);
+        bool escapeKey = Input.GetKeyDown(KeyCode.Escape);
+        if (hypeline.IsPanelOpen)
         {
-            menuOpen = !menuOpen;
-            if (menuOpen) Dispatcher.CancelQueued("paused");
-            if (startMenu != null) startMenu.SetState(this, menuOpen, hasStarted, Game.Outcome);
+            if (hypelineKey || escapeKey) hypeline.ClosePanel();
+        }
+        else if (hypelineKey)
+        {
+            if (!menuOpen) SetMenuOpen(true);
+            hypeline.OpenPanel();
+        }
+        else if (hasStarted && escapeKey)
+        {
+            SetMenuOpen(!menuOpen);
         }
         if (menuOpen)
         {
@@ -339,8 +349,8 @@ public sealed class ArenaController : MonoBehaviour
                 File.Move(temp, dest);
         }
         if (Game.Phase == Phase.Results) {
-            menuOpen = true; hasStarted = false;
-            if (startMenu != null) startMenu.SetState(this, true, false, Game.Outcome);
+            hasStarted = false;
+            SetMenuOpen(true);
         }
         if (Input.GetKeyDown(KeyCode.F3))
             ScreenCapture.CaptureScreenshot(
@@ -1140,14 +1150,26 @@ public sealed class ArenaController : MonoBehaviour
         Box(863, 536, 277, 1, new Color(.55f, .70f, .57f, .3f));
         Text(863, 555, 280, 25, "A little courage goes a long way.", menuMuted);
     }
+    void SetMenuOpen(bool visible)
+    {
+        if (visible && !menuOpen) Dispatcher.CancelQueued("paused");
+        menuOpen = visible;
+        if (startMenu != null) startMenu.SetState(this, visible, hasStarted, Game.Outcome);
+        hypeline.SetMenuVisible(visible);
+    }
+    internal void SetMenuInteractable(bool interactable)
+    {
+        if (startMenu != null) startMenu.menuGroup.interactable = menuOpen && interactable;
+    }
     public void StartOrResume()
     {
+        if (hypeline.IsPanelOpen) return;
         if (!hasStarted) { Game.Reset(); Game.PlayerControlled = true; accumulator = 0; hasStarted = true; }
-        menuOpen = false;
-        if (startMenu != null) startMenu.SetState(this, false, true, Game.Outcome);
+        SetMenuOpen(false);
     }
     public void StartAiMode()
     {
+        if (hypeline.IsPanelOpen) return;
         if (hasStarted)
         {
             // Switch control without resetting the current run.
@@ -1160,8 +1182,7 @@ public sealed class ArenaController : MonoBehaviour
             accumulator = 0;
             hasStarted = true;
         }
-        menuOpen = false;
-        if (startMenu != null) startMenu.SetState(this, false, true, Game.Outcome);
+        SetMenuOpen(false);
     }
     bool ProjectWorldToGUI(Camera camera, V world, float scale, out Vector2 gui)
     {
@@ -1209,7 +1230,7 @@ public sealed class ArenaController : MonoBehaviour
             Quaternion.identity, Vector3.one * scale);
         if (menuOpen)
         {
-            if (startMenu == null) DrawMenu();
+            if (startMenu == null && !hypeline.IsPanelOpen) DrawMenu();
             return;
         }
         // Project the actual world position into the letterboxed GUI coordinate system.
