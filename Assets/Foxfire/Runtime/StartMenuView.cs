@@ -63,7 +63,7 @@ namespace Foxfire
         {
             CaptureDefaults();
             arena = controller;
-            hypeline = controller != null ? controller.GetComponent<HypelineGateway>() : null;
+            hypeline = controller != null ? controller.Hypeline : null;
             if (hypeline != null && gameIdInput != null && !gameIdInput.isFocused)
             {
                 gameIdInput.SetTextWithoutNotify(hypeline.GameId);

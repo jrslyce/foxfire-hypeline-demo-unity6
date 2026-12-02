@@ -1,5 +1,18 @@
 {
   "dependencies": {
+    "com.muxy.gateway": {
+      "version": "https://github.com/muxy/hypeline-unity.git#af79987920255427b488b5bbcff45a672fd6203c",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {
+        "com.unity.ugui": "1.0.0",
+        "com.unity.modules.audio": "1.0.0",
+        "com.unity.modules.imageconversion": "1.0.0",
+        "com.unity.modules.jsonserialize": "1.0.0",
+        "com.unity.modules.unitywebrequest": "1.0.0"
+      },
+      "hash": "af79987920255427b488b5bbcff45a672fd6203c"
+    },
     "com.unity.ugui": {
       "version": "2.0.0",
       "depth": 0,
