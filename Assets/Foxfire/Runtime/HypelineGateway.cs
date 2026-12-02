@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Collections;
 using System.Security.Cryptography;
 using System.Text;
 using MuxyHypeline;
 using UnityEngine;
+using UnityEngine.Networking;
 
 namespace Foxfire
 {
@@ -14,12 +16,24 @@ public sealed class HypelineGateway : MonoBehaviour, IViewerInteractionGateway
     LocalSimulatorGateway local;
     SDK sdk;
     string gameId = "gamelink-testing", pin = "", status = "Offline";
+    string idCheckStatus = "Check the Game ID with Muxy before connecting.";
+    int idCheckVersion;
+    bool staging;
     bool panel, pendingAuth;
     string actionSignature, textSignature, alert;
     float alertUntil;
     readonly Dictionary<string, GameActionUsed> pending = new Dictionary<string, GameActionUsed>();
     public event Action<ActionRequest> Requested;
     public string Status { get { return status; } }
+    public string GameId { get { return gameId; } }
+    public string IdCheckStatus { get { return idCheckStatus; } }
+    public bool HasSession { get { return sdk != null; } }
+    public bool IsStaging { get { return staging; } }
+    public void InvalidateGameIdCheck()
+    {
+        idCheckVersion++;
+        idCheckStatus = "Check the Game ID with Muxy before connecting.";
+    }
     public bool Ready { get { return true; } } // Local simulation remains usable offline.
     public bool IsSimulation { get { return true; } }
 
@@ -27,8 +41,62 @@ public sealed class HypelineGateway : MonoBehaviour, IViewerInteractionGateway
     {
         arena = owner;
         local = simulator;
+        gameId = HypelineGameId.Normalize(PlayerPrefs.GetString("Foxfire.Hypeline.GameId", "gamelink-testing"));
+        staging = PlayerPrefs.GetInt("Foxfire.Hypeline.Staging", 0) == 1;
         local.Requested += Forward;
     }
+    public void SetStage(bool useStaging)
+    {
+        if (sdk != null || staging == useStaging) return;
+        staging = useStaging;
+        PlayerPrefs.SetInt("Foxfire.Hypeline.Staging", staging ? 1 : 0);
+        InvalidateGameIdCheck();
+    }
+    public void CheckGameId(string input)
+    {
+        string id = HypelineGameId.Normalize(input);
+        int version = ++idCheckVersion;
+        if (!HypelineGameId.IsValidFormat(id))
+        { idCheckStatus = "Invalid ID: use 3–64 lowercase letters, numbers and single hyphens."; return; }
+        if (sdk != null && id != gameId)
+        { idCheckStatus = "Disconnect before changing the Game ID."; return; }
+        gameId = id;
+        PlayerPrefs.SetString("Foxfire.Hypeline.GameId", id);
+        idCheckStatus = "Checking Game ID with Muxy...";
+        StartCoroutine(CheckGameIdRequest(id, version));
+    }
+    [Serializable] sealed class GameIdLookup { public string game_id, status; }
+    IEnumerator CheckGameIdRequest(string id, int version)
+    {
+        using (var request = UnityWebRequest.Get(HypelineGameId.PublicLookupUrl(id, staging ? Stage.Staging : Stage.Production)))
+        {
+            request.timeout = 10;
+            yield return request.SendWebRequest();
+            if (version != idCheckVersion) yield break;
+            if (request.responseCode == 404) { idCheckStatus = "Game ID not found at Muxy."; yield break; }
+            if (request.result != UnityWebRequest.Result.Success)
+            { idCheckStatus = request.responseCode > 0 ? "Muxy returned HTTP " + request.responseCode + "." :
+                "Could not reach Muxy. Check your internet connection."; yield break; }
+            GameIdLookup result;
+            try { result = JsonUtility.FromJson<GameIdLookup>(request.downloadHandler.text); }
+            catch (Exception) { idCheckStatus = "Muxy returned an unexpected response."; yield break; }
+            if (result == null || result.game_id != id || string.IsNullOrEmpty(result.status))
+            { idCheckStatus = "Muxy returned an unexpected response."; yield break; }
+            idCheckStatus = result.status == "active" ? "Muxy reachable · Game ID active (not a channel login)." :
+                "Muxy reachable · Game ID is " + result.status + ".";
+        }
+    }
+    public void ConnectFromMenu(string input, string enteredPin)
+    {
+        string id = HypelineGameId.Normalize(input);
+        if (sdk != null) { status = "Disconnect before changing the connection."; return; }
+        if (!HypelineGameId.IsValidFormat(id)) { status = "Enter a valid Game ID."; return; }
+        gameId = id;
+        PlayerPrefs.SetString("Foxfire.Hypeline.GameId", id);
+        pin = enteredPin ?? "";
+        Connect();
+    }
+    public void DisconnectFromMenu() { Disconnect(); status = "Offline"; }
     void Forward(ActionRequest request) { if (Requested != null) Requested(request); }
     public void Tick() { }
     void Update()
@@ -40,12 +108,12 @@ public sealed class HypelineGateway : MonoBehaviour, IViewerInteractionGateway
     {
         if (sdk != null || pendingAuth) return;
         string id = HypelineGameId.Normalize(gameId);
-        if (string.IsNullOrEmpty(id) || pin.Trim().Length != 6)
+        if (!HypelineGameId.IsValidFormat(id) || pin.Trim().Length != 6)
         { status = "Enter a Game ID and a six-character PIN."; return; }
         try
         {
             sdk = new SDK(id);
-            sdk.RunInProduction();
+            if (staging) sdk.RunInStaging(); else sdk.RunInProduction();
             pendingAuth = true;
             status = "Authenticating...";
             sdk.AuthenticateWithPIN(pin.Trim(), response =>
@@ -53,7 +121,7 @@ public sealed class HypelineGateway : MonoBehaviour, IViewerInteractionGateway
                 pendingAuth = false;
                 pin = "";
                 if (response.HasError) { status = "Authentication failed. Disconnect and try a fresh PIN."; return; }
-                sdk.OnGameActionUsed(used => { });
+                sdk.OnGameActionUsed(Receive);
                 sdk.SetGameMetadata(new GameMetadata { Name = "Foxfire Arena", Logo = "", Theme = "default" });
                 status = "Connected";
                 actionSignature = textSignature = null;
@@ -84,6 +152,14 @@ public sealed class HypelineGateway : MonoBehaviour, IViewerInteractionGateway
     public void Publish(Simulation game, InteractionDispatcher dispatcher)
     {
         if (sdk == null || !sdk.IsAuthenticated) return;
+        // An explicitly stopped run has no live catalog or game info. Retain
+        // the connection so starting another run can publish them again.
+        if (arena.RunStopped)
+        {
+            if (actionSignature != "stopped") { sdk.SetGameActions(new GameAction[0]); actionSignature = "stopped"; }
+            if (textSignature != "stopped") { sdk.SetGameTexts(new GameText[0]); textSignature = "stopped"; }
+            return;
+        }
         var actions = new GameAction[Actions.Count];
         var signature = new StringBuilder();
         for (int i = 0; i < actions.Length; i++)
@@ -97,7 +173,6 @@ public sealed class HypelineGateway : MonoBehaviour, IViewerInteractionGateway
                     Actions.Category(kind) == "help" ? GameActionCategory.Help : GameActionCategory.Neutral,
                 State = available ? GameActionState.Available : GameActionState.Unavailable,
                 Count = GameAction.InfiniteCount, OnGameActionUsed = new MuxyHypelineGameActionUsedEvent() };
-            action.OnGameActionUsed.AddListener(Receive);
             actions[i] = action;
         }
         string next = signature.ToString();
@@ -152,6 +227,7 @@ public sealed class HypelineGateway : MonoBehaviour, IViewerInteractionGateway
         if (sdk == null)
         {
             GUILayout.Label("Game ID"); gameId = GUILayout.TextField(gameId, 64);
+            GUILayout.Label(staging ? "Environment: Staging (change in main menu)" : "Environment: Production (change in main menu)");
             GUILayout.Label("Extension PIN"); pin = GUILayout.PasswordField(pin, '*', 6);
             if (GUILayout.Button("Connect")) Connect();
         }

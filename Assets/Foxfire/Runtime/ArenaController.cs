@@ -15,6 +15,7 @@ public sealed class ArenaController : MonoBehaviour
     IViewerInteractionGateway gateway;
     HypelineGateway hypeline;
     public bool InteractionPaused { get { return menuOpen; } }
+    public bool RunStopped { get { return !hasStarted; } }
     readonly Dictionary<string, Sprite> art = new Dictionary<string, Sprite>();
     readonly List<SpriteRenderer> pool = new List<SpriteRenderer>();
     int used, cosmeticUsed;
@@ -150,11 +151,11 @@ public sealed class ArenaController : MonoBehaviour
         Game = new Simulation(values, 1);
         Game.PlayerControlled = true;
         startMenu = FindFirstObjectByType<StartMenuView>(FindObjectsInactive.Include);
-        if (startMenu != null) startMenu.SetState(this, true, false, Outcome.None);
         simulator = new LocalSimulatorGateway();
         hypeline = gameObject.AddComponent<HypelineGateway>();
         hypeline.Initialize(this, simulator);
         gateway = hypeline;
+        if (startMenu != null) startMenu.SetState(this, true, false, Outcome.None);
         output = Environment.GetEnvironmentVariable("FOXFIRE_STATE_DIR") ??
                  Path.Combine(Application.persistentDataPath, "operations");
         Directory.CreateDirectory(output);
@@ -1122,6 +1123,8 @@ public sealed class ArenaController : MonoBehaviour
         }
         if (GUI.Button(new Rect(453, 550, 310, 60), hasStarted && !Game.PlayerControlled ? "TAKE CONTROL" : "AI MODE", menuButton))
             StartAiMode();
+        if (hasStarted && GUI.Button(new Rect(453, 616, 310, 28), "STOP GAME", menuButton))
+            StopRun();
         GUI.backgroundColor = Color.white;
         if (hasStarted) Text(116, 616, 290, 25, "ESC to resume", menuMuted);
         Text(860, 122, 280, 22, "GUARDIAN OF THE CLEARING", menuEyebrow);
@@ -1145,6 +1148,17 @@ public sealed class ArenaController : MonoBehaviour
         if (!hasStarted) { Game.Reset(); Game.PlayerControlled = true; accumulator = 0; hasStarted = true; }
         menuOpen = false;
         if (startMenu != null) startMenu.SetState(this, false, true, Game.Outcome);
+    }
+    public void StopRun()
+    {
+        if (!hasStarted) return;
+        menuOpen = true;
+        hasStarted = false;
+        accumulator = 0;
+        Game.PlayerDirection = new V();
+        Dispatcher.CancelQueued("stopped");
+        gateway.Publish(Game, Dispatcher);
+        if (startMenu != null) startMenu.SetState(this, true, false, Outcome.None);
     }
     public void StartAiMode()
     {
