@@ -1908,7 +1908,7 @@ MonoBehaviour:
   - ID: laser_mode
     Category: 2
     State: 1
-    Impact: 1
+    Impact: 5
     Name: Laser Mode
     Description: Give the fox a powerful laser beam.
     Icon: fa-solid:star
@@ -1919,7 +1919,7 @@ MonoBehaviour:
   - ID: star_strike
     Category: 2
     State: 1
-    Impact: 1
+    Impact: 4
     Name: Star Strike
     Description: Strike a group of enemies with starlight.
     Icon: fa-solid:star
@@ -1930,7 +1930,7 @@ MonoBehaviour:
   - ID: sprig_swarm
     Category: 1
     State: 1
-    Impact: 1
+    Impact: 2
     Name: Shroom Swarm
     Description: Send three shroomlings into the clearing.
     Icon: fa-solid:star
@@ -1952,7 +1952,7 @@ MonoBehaviour:
   - ID: enemy_rush
     Category: 1
     State: 1
-    Impact: 1
+    Impact: 3
     Name: Enemy Rush
     Description: Give enemies a short burst of speed.
     Icon: fa-solid:star
@@ -1963,7 +1963,7 @@ MonoBehaviour:
   - ID: orange_champion
     Category: 1
     State: 1
-    Impact: 1
+    Impact: 4
     Name: Orange Champion
     Description: Summon a tougher orange boar with your viewer name above it.
     Icon: fa-solid:star
@@ -1974,7 +1974,7 @@ MonoBehaviour:
   - ID: teal_celebration
     Category: 0
     State: 1
-    Impact: 1
+    Impact: 0
     Name: Teal Celebration
     Description: Celebrate with teal sparkles around the fox for three seconds.
     Icon: fa-solid:star
@@ -1985,7 +1985,7 @@ MonoBehaviour:
   - ID: enemy_glow
     Category: 0
     State: 1
-    Impact: 1
+    Impact: 0
     Name: Enemy Glow
     Description: Make every enemy glow for eight seconds.
     Icon: fa-solid:star
@@ -1996,7 +1996,7 @@ MonoBehaviour:
   - ID: reverse_facing
     Category: 0
     State: 1
-    Impact: 1
+    Impact: 0
     Name: Reverse Facing
     Description: Make characters and enemies move opposite their facing for eight seconds.
     Icon: fa-solid:star
@@ -2007,7 +2007,7 @@ MonoBehaviour:
   - ID: enemy_spin
     Category: 0
     State: 1
-    Impact: 1
+    Impact: 0
     Name: Enemy Spin
     Description: Send enemies into a six-second spin.
     Icon: fa-solid:star
@@ -2018,7 +2018,7 @@ MonoBehaviour:
   - ID: petal_heart
     Category: 0
     State: 1
-    Impact: 1
+    Impact: 0
     Name: Petal Heart
     Description: Place a heart of petals at the fox for six seconds.
     Icon: fa-solid:star
@@ -2029,7 +2029,7 @@ MonoBehaviour:
   - ID: health_cut
     Category: 1
     State: 1
-    Impact: 1
+    Impact: 4
     Name: 50% Health Cut
     Description: Cut the fox's current health in half.
     Icon: fa-solid:star
@@ -2040,7 +2040,7 @@ MonoBehaviour:
   - ID: mini_boss
     Category: 1
     State: 1
-    Impact: 1
+    Impact: 5
     Name: Mini-Boss
     Description: Summon a separate mini-boss at quarter health.
     Icon: fa-solid:star
@@ -2051,7 +2051,7 @@ MonoBehaviour:
   - ID: muddy_feet
     Category: 1
     State: 1
-    Impact: 1
+    Impact: 3
     Name: Muddy Feet
     Description: Slow the fox to half speed for eight seconds.
     Icon: fa-solid:star
@@ -2062,7 +2062,7 @@ MonoBehaviour:
   - ID: force_wave
     Category: 2
     State: 1
-    Impact: 1
+    Impact: 2
     Name: Force Wave
     Description: Knock enemies back in three radial waves.
     Icon: fa-solid:star
@@ -2073,7 +2073,7 @@ MonoBehaviour:
   - ID: rainbow_shots
     Category: 2
     State: 1
-    Impact: 1
+    Impact: 3
     Name: Rainbow Shots
     Description: Double friendly bullet damage for five seconds.
     Icon: fa-solid:star
